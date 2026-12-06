@@ -1,0 +1,22 @@
+#!/bin/bash
+
+part=(
+  "basic"
+  "array"
+  "function"
+  "loop"
+  "condition"
+  "argument"
+  "var"
+  "dict"
+  "misc"
+  "history"
+  "option"
+  "sys"
+  "process"
+  "network"
+  "dir"
+  "colors"
+  "cmd"
+  "ex"
+)
