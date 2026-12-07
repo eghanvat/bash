@@ -1,0 +1,21 @@
+list                    # list controllers
+show [ctrl]             # controller info
+select <ctrl>           # pick default controller
+power on|off
+agent on                # register agent (needed for pairing prompts)
+default-agent
+scan on|off             # discover devices
+devices                 # list known devices
+paired-devices
+info <MAC>              # device details
+pair <MAC>
+trust <MAC>             # auto-connect in future
+connect <MAC>
+disconnect [MAC]
+remove <MAC>            # unpair/forget
+block <MAC> / unblock <MAC>
+discoverable on|off
+pairable on|off
+menu <name>             # submenus: scan, gatt, advertise, player...
+version
+quit
