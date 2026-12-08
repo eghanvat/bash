@@ -2,6 +2,9 @@
 TARGET_MAC="16:21:10:6B:C5:0D"
 TIMEOUT=30
 
+systemctl --user restart wireplumber pipewire pipewire-pulse
+
+
 bluetoothctl power on
 bluetoothctl remove TARGET_MAC
 
@@ -21,6 +24,7 @@ while kill -0 "$SCAN_PID" 2>/dev/null; do
         kill "$SCAN_PID" 2>/dev/null
         
         # Trust and connect
+        bluetoothctl pair 16:21:10:6B:C5:0D
         bluetoothctl trust "$TARGET_MAC" >/dev/null
         bluetoothctl connect "$TARGET_MAC"
         exit $?
