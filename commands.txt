@@ -1,0 +1,13 @@
+hciconfig - a (list hci devices)
+rfkill (shows wireles devices )
+btmon (bluetoth monitor)
+
+lsusb - list usb devices
+lsblk - list block 
+
+dmesg - some kernel shit ... shows log (-w -> live)
+
+type -> cmd type
+grep -> outputs something shit of text in certain pattern 
+
+tail -> end of file
