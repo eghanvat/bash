@@ -1,0 +1,1 @@
+cd "$HOME/Desktop/Code" && for repo in saser justonestone 1brahm 1brahm-hotel bash books; do [ ! -d "$repo" ] && git clone "git@github.com:eghanvat/$repo.git"; done
