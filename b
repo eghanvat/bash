@@ -2,8 +2,10 @@
 TARGET_MAC="16:21:10:6B:C5:0D"
 TIMEOUT=30
 
+systemctl --user restart wireplumber pipewire pipewire-pulse
 sudo systemctl restart bluetooth
 sudo rfkill unblock bluetooth
+
 bluetoothctl power on
 echo 'powered on'
 bluetoothctl remove TARGET_MAC

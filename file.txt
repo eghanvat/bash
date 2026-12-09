@@ -1,0 +1,190 @@
+Claude
+/
+
+file system of unix/linux/gnu
+
+Quick overview of the Linux/Unix filesystem (FHS layout):
+
+Core idea: everything hangs off a single root /. No drive letters. Devices, processes, sockets are exposed as files (“everything is a file”).
+
+Key directories
+Path	Purpose
+/	Root of everything
+/bin, /sbin	Essential user / admin binaries (often symlinks to /usr/bin, /usr/sbin on modern distros)
+/boot	Kernel, initramfs, bootloader (GRUB)
+/dev	Device files (/dev/sda, /dev/null, /dev/tty)
+/etc	System-wide config files
+/home	User home dirs (/home/sujeet)
+/root	Root user’s home
+/lib, /lib64	Shared libraries
+/usr	Userland programs, libs, docs (/usr/bin, /usr/lib, /usr/share, /usr/local)
+/var	Variable data: logs (/var/log), caches, spool, databases
+/tmp	Temp files, cleared on reboot (often tmpfs)
+/proc	Virtual FS: process and kernel info (/proc/cpuinfo, /proc/meminfo)
+/sys	Virtual FS: kernel/device/driver interface
+/run	Runtime data (PIDs, sockets), tmpfs
+/mnt, /media	Mount points (manual / auto-mounted USB etc.)
+/opt	Optional third-party software
+/srv	Data served by the system (web/ftp)
+
+Filesystem types (on-disk)
+
+    ext4: default on most distros, stable, journaled
+    XFS: good for large files/servers (RHEL default)
+    Btrfs: snapshots, compression, subvolumes (Fedora/openSUSE default)
+    ZFS: advanced, checksums, snapshots (license-wise out-of-tree)
+    F2FS: flash/SSD-oriented
+    FAT32/exFAT/NTFS: for interop with Windows/USB drives
+    tmpfs, procfs, sysfs: virtual/in-memory
+
+Inodes and links
+
+    Every file = inode (metadata: owner, perms, size, timestamps, block pointers) + data blocks. Filename lives in the directory entry, not the inode.
+    Hard link: another name for the same inode (same filesystem only, not for dirs).
+    Symlink: a file containing a path to another file; can cross filesystems.
+    Check with ls -li, stat file, df -i.
+
+Permissions
+
+    rwx for user / group / others, e.g. -rwxr-xr-- = 754
+    chmod 644 file, chown user:group file
+    Special bits: setuid (4), setgid (2), sticky (1, as on /tmp)
+    Extended: ACLs (getfacl/setfacl), attributes (chattr/lsattr)
+
+Mounting
+
+    lsblk: list block devices
+    mount /dev/sdb1 /mnt, umount /mnt
+    /etc/fstab: persistent mounts (use UUIDs from blkid)
+    df -h: usage per FS, du -sh dir: dir size
+
+Useful commands
+
+ls -la          # list with hidden + perms
+tree -L 2       # directory tree
+find / -name x  # search
+stat file       # inode details
+findmnt         # mount tree
+
+Want me to go deeper on something specific: partitioning/LVM, ext4 vs Btrfs, permissions, or the MacBook Linux install?
+
+file permisions? chmod?
+
+Reading permissions
+
+-rwxr-xr--  1 sujeet staff  1024 Nov 4 file.sh
+│└┬┘└┬┘└┬┘
+│ │  │  └─ others: r--
+│ │  └──── group:  r-x
+│ └─────── user:   rwx
+└───────── type: - file, d dir, l symlink
+
+Values
+Perm	Letter	Octal
+read	r	4
+write	w	2
+execute	x	1
+
+Add them per class: rwx=7, r-x=5, r--=4, rw-=6. So rwxr-xr-- = 754.
+
+On files vs dirs
+
+    File: r = read content, w = modify, x = run it
+    Dir: r = list names, w = create/delete/rename entries inside, x = enter (cd) / access contents
+
+chmod: numeric
+
+chmod 755 script.sh    # rwxr-xr-x
+chmod 644 file.txt     # rw-r--r--
+chmod 600 id_rsa       # rw------- (SSH keys must be this)
+chmod 700 ~/private    # rwx------
+chmod -R 755 dir/      # recursive
+
+chmod: symbolic
+
+chmod u+x file         # add execute for user
+chmod g-w file         # remove write for group
+chmod o-rwx file       # strip all from others
+chmod a+r file         # all get read
+chmod u=rwx,g=rx,o=r file
+
+(u=user, g=group, o=others, a=all; + add, - remove, = set exactly)
+
+Common values
+
+    644: normal files
+    755: scripts, binaries, dirs
+    600: private files (keys, secrets)
+    700: private dirs
+    777: everyone can do everything. Avoid.
+
+Ownership
+
+chown sujeet file
+chown sujeet:staff file
+chown -R sujeet:sujeet dir/
+chgrp group file
+
+Special bits
+
+    setuid (4xxx): runs as file owner (e.g. /usr/bin/passwd), shows s in user x slot
+    setgid (2xxx): runs as group; on dirs, new files inherit the dir’s group
+    sticky (1xxx): on dirs, only the file owner can delete their files (/tmp = drwxrwxrwt)
+
+chmod 4755 file
+chmod 2775 dir
+chmod +t dir
+
+umask: default permissions mask for new files
+
+    umask 022 → new files 644, dirs 755
+    umask 077 → files 600, dirs 700
+
+Gotchas
+
+    “Permission denied” running a script → missing x: chmod +x script.sh
+    Dir needs x to be entered, even if you have r
+    Deleting a file needs w on the directory, not the file
+    sudo for files you don’t own; avoid chmod -R 777 as a fix
+
+Check yours: ls -l, stat -c '%a %U %n' file (shows octal).
+
+why 4,2,1 octal . historical context
+
+Short answer: it’s just binary. Three bits = one octal digit.
+
+r w x
+4 2 1   (place values 2², 2¹, 2⁰)
+1 0 0 = 4 = r--
+1 1 0 = 6 = rw-
+1 1 1 = 7 = rwx
+
+Each permission is a single on/off bit. Group 3 bits (r, w, x) and you get a number 0-7, which is exactly one octal digit. Three classes (user, group, other) = 9 bits = 3 octal digits. That’s why 754 maps cleanly: 111 101 100.
+
+Why octal and not hex or decimal?
+
+    Unix came from PDP-7 / PDP-11 (Bell Labs, ~1969-71). DEC’s machines were 12-, 18-, and 16-bit words, and DEC documentation, front-panel switches, and debuggers all used octal. Panel switches were literally grouped in threes.
+    Octal fits 3-bit groupings. Hex fits 4-bit groupings (nibbles/bytes), which became dominant later with 8-bit byte machines (System/360 popularized the 8-bit byte, then microprocessors). On PDP-era machines octal was the natural notation.
+    Unix’s mode word is 16 bits on the PDP-11. Layout in the inode’s i_mode:
+        top bits: file type and flags (setuid, setgid)
+        low 9 bits: rwxrwxrwx
+        Octal lets you read this word directly: e.g. 0100755 = regular file, 755.
+
+Evolution of the permission model
+
+    Early Unix (1971, First Edition) already had owner and “other” read/write/execute-style bits, plus setuid (Dennis Ritchie patented setuid, 1973 filing).
+    The group class came a bit later (around Version 3-4, early-mid 1970s) when group IDs were added, giving the owner/group/other triplet we know.
+    chmod has been there from the start (the original was a system call plus command taking octal modes). Symbolic modes (u+x) were added later in BSD-era versions for friendlier use.
+
+Where else octal lingers from this era
+
+    C: leading 0 means octal (0755), a direct legacy. Classic bug: int x = 010; is 8, not 10.
+    umask, mknod, open(path, flags, 0644), /etc/fstab-style modes, tar headers (octal ASCII fields).
+    ASCII escape codes like \033 (ESC) in terminals.
+
+Why not just use letters only?
+Octal is compact and scriptable: one 3-4 digit number encodes the full mode, and it maps 1:1 to the stored bits. Symbolic form came later for relative changes (+x) without having to know the current mode.
+
+Caveat: the exact version in which group perms or specific bits appeared is something I’m going from general Unix history, not a primary source. For rigorous dates, check the Unix Heritage Society archive (tuhs.org) or Ritchie & Thompson’s 1974 CACM paper “The UNIX Time-Sharing System”, which describes the protection model.
+
+
