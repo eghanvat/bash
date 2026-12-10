@@ -1,0 +1,113 @@
+========================================================================
+XUBUNTU / UBUNTU TWO-WAY GOOGLE DRIVE AUTO-SYNC SETUP (RCLONE BISYNC)
+========================================================================
+Use this copy-paste guide on any Ubuntu/Xubuntu machine to sync ~/GoogleDrive
+both ways with your Google Drive automatically every 5 minutes.
+
+You can reuse the EXACT SAME Google Cloud Client ID and Client Secret
+across all your machines (you do NOT need to create a new project each time).
+
+------------------------------------------------------------------------
+STEP 1: INSTALL RCLONE
+------------------------------------------------------------------------
+sudo apt update && sudo apt install rclone -y
+
+
+------------------------------------------------------------------------
+STEP 2: CONFIGURE RCLONE WITH YOUR CLIENT ID & SECRET
+------------------------------------------------------------------------
+Option A: Interactive Setup (Run this in terminal)
+rclone config
+
+Follow these exact answers:
+  n/s/q>          n
+  name>           gdrive
+  Storage>        drive   (or type the number for Google Drive)
+  client_id>      <PASTE YOUR GOOGLE CLOUD CLIENT ID>
+  client_secret>  <PASTE YOUR GOOGLE CLOUD CLIENT SECRET>
+  scope>          1
+  service_account_file> [Press Enter]
+  Edit advanced config? n
+  Use web browser to automatically authenticate? y
+  --> Browser opens: Click "Continue" (unverified app warning) -> "Allow"
+  Configure this as a Shared Drive (Team Drive)? n
+  Keep this "gdrive" remote? y
+  e/n/d/r/c/s/q>  q
+
+Option B: Fast Non-Interactive Setup (Paste your keys & run)
+rclone config create gdrive drive client_id="YOUR_CLIENT_ID" client_secret="YOUR_CLIENT_SECRET" scope="drive"
+
+(Note: If you ever get "invalid_client", update keys without redoing setup:)
+rclone config update gdrive client_id="YOUR_CLIENT_ID" client_secret="YOUR_CLIENT_SECRET"
+rclone config reconnect gdrive:
+
+
+------------------------------------------------------------------------
+STEP 3: CREATE LOCAL FOLDER & RUN INITIAL BASELINE SYNC
+------------------------------------------------------------------------
+mkdir -p ~/GoogleDrive
+rclone bisync ~/GoogleDrive gdrive: --resync --verbose
+
+(Tip: To sync only a specific folder instead of the whole Drive, replace
+"gdrive:" with "gdrive:FolderName" here and in the service file below.)
+
+
+------------------------------------------------------------------------
+STEP 4: AUTOMATE TWO-WAY SYNC EVERY 5 MINUTES (SYSTEMD)
+------------------------------------------------------------------------
+Copy and paste this ENTIRE block at once into your terminal. It creates
+both the systemd service and timer files automatically and starts them:
+
+mkdir -p ~/.config/systemd/user
+
+cat << 'EOF' > ~/.config/systemd/user/rclone-gdrive.service
+[Unit]
+Description=Rclone Bidirectional Sync with Google Drive
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rclone bisync %h/GoogleDrive gdrive: --create-empty-src-dirs --resilient --recover --max-lock 2m
+EOF
+
+cat << 'EOF' > ~/.config/systemd/user/rclone-gdrive.timer
+[Unit]
+Description=Run Google Drive bisync every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Unit=rclone-gdrive.service
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl --user daemon-reload
+systemctl --user enable --now rclone-gdrive.timer
+
+
+------------------------------------------------------------------------
+STEP 5: USEFUL COMMANDS FOR CHECKING & TROUBLESHOOTING
+------------------------------------------------------------------------
+# Check if the 5-minute auto-sync timer is active:
+systemctl --user status rclone-gdrive.timer
+
+# View live or recent sync logs:
+journalctl --user -u rclone-gdrive.service -n 50 --no-pager
+
+# Trigger a manual sync immediately:
+systemctl --user start rclone-gdrive.service
+
+# Force a clean resync if a conflict or interrupted sync blocks bisync:
+rclone bisync ~/GoogleDrive gdrive: --resync --verbose
+
+
+------------------------------------------------------------------------
+QUICK REMINDER: GOOGLE CLOUD OAUTH CREDENTIALS (IF NEEDED LATER)
+------------------------------------------------------------------------
+1. Console: https://console.cloud.google.com/ (Project: rclone-sync)
+2. Ensure "Google Drive API" is enabled.
+3. OAuth Consent Screen / Audience -> Test users -> Must include your Gmail.
+4. Credentials -> Desktop app OAuth 2.0 Client ID -> Copy ID & Secret.
+========================================================================
