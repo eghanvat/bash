@@ -52,17 +52,16 @@ with sync_playwright() as p:
 
             is_unavailable = page.locator('text=/currently unavailable/i').first.is_visible()
 
-            cart_clicked = page.evaluate("""() => {
-                const els = Array.from(document.querySelectorAll('div, span, button'));
-                const target = els.find(e => e.children.length === 0 && /^\\d+\\s+items?$/i.test(e.textContent.trim()));
-                if (target) {
-                    target.click();
-                    return true;
-                }
-                return false;
-            }""")
-            if cart_clicked:
-                time.sleep(3.5)
+                        # Wait up to 10s for the cart button ("1 item" or "X items") to render, then click it
+            cart_btn = page.locator('div, span, button').filter(has_text="item").filter(has_text="₹").last
+            try:
+                cart_btn.wait_for(state="visible", timeout=10000)
+                cart_btn.click()
+                # Wait until "Bill details" or "Items total" appears inside the open drawer
+                page.locator('text=/items\\s*total/i').first.wait_for(state="visible", timeout=6000)
+            except Exception:
+                pass
+
 
             bill = page.evaluate("""() => {
                 const text = document.body.innerText;
